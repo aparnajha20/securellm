@@ -1,0 +1,104 @@
+# SecureLLM — full stack. Copy .env.example to .env first.
+#   docker compose up --build              -> app on http://localhost:8080
+#   docker compose --profile demo up --build   -> also starts the intentionally vulnerable FinBot demo target
+name: securellm
+
+x-common-env: &common-env
+  ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY in .env}
+  INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?set INTERNAL_API_SECRET in .env}
+  REDIS_URL: redis://redis:6379/0
+  SSRF_ALLOW_HOSTS: ${SSRF_ALLOW_HOSTS:-}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: securellm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: securellm
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U securellm"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    environment:
+      <<: *common-env
+      NODE_ENV: production
+      DATABASE_URL: postgresql://securellm:${POSTGRES_PASSWORD}@postgres:5432/securellm
+      ENGINE_URL: http://engine:8000
+      BACKEND_INTERNAL_URL: http://backend:4000
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      CORS_ORIGINS: ${APP_URL:-http://localhost:8080}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      DEV_TRUSTED_TARGETS: ${DEV_TRUSTED_TARGETS:-}
+      BILLING_DEV_MODE: ${BILLING_DEV_MODE:-false}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+      engine: { condition: service_started }
+    restart: unless-stopped
+
+  engine:
+    build: ./engine
+    environment:
+      <<: *common-env
+      ENV: production
+      JUDGE_API_KEY: ${JUDGE_API_KEY:-}
+      JUDGE_BASE_URL: ${JUDGE_BASE_URL:-https://api.openai.com/v1}
+      JUDGE_MODEL: ${JUDGE_MODEL:-gpt-4o-mini}
+    depends_on:
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  worker:
+    build: ./engine
+    command: ["celery", "-A", "app.celery_app", "worker", "--loglevel=info", "--concurrency=4"]
+    environment:
+      <<: *common-env
+      ENV: production
+      JUDGE_API_KEY: ${JUDGE_API_KEY:-}
+      JUDGE_BASE_URL: ${JUDGE_BASE_URL:-https://api.openai.com/v1}
+      JUDGE_MODEL: ${JUDGE_MODEL:-gpt-4o-mini}
+    depends_on:
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports: ["127.0.0.1:8080:80"]  # IPv4 loopback only: Docker Desktop can hang on localhost via IPv6 (::1)
+    depends_on: [backend]
+    restart: unless-stopped
+
+  demo-target:
+    profiles: [demo]
+    build: ./demo-target
+
+  # Local test inbox: catches all outgoing email (nothing reaches real inboxes). Open http://localhost:8025
+  # Used when .env has SMTP_HOST=mailpit and SMTP_PORT=1025.
+  mailpit:
+    profiles: [demo]
+    image: axllent/mailpit:v1.21
+    ports: ["127.0.0.1:8025:8025"]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:

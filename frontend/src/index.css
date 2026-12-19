@@ -1,0 +1,98 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Theme colors as "R G B", used by tailwind.config.js. public/theme.js sets data-theme. */
+  :root {
+    color-scheme: dark;
+    --navy-950: 6 11 23;
+    --navy-900: 11 20 38;
+    --navy-850: 15 26 48;
+    --navy-800: 19 32 58;
+    --navy-700: 28 44 76;
+    --navy-600: 42 61 99;
+    --strong: 255 255 255;
+    --slate-100: 241 245 249;
+    --slate-200: 226 232 240;
+    --slate-300: 203 213 225;
+    --slate-400: 148 163 184;
+    --slate-500: 100 116 139;
+    --slate-600: 71 85 105;
+    --accent: 34 211 238;
+    --accent-strong: 6 182 212;
+    --on-accent: 6 11 23;
+    --sev-critical: 239 68 68;
+    --sev-high: 249 115 22;
+    --sev-medium: 234 179 8;
+    --sev-low: 59 130 246;
+    --sev-info: 148 163 184;
+    --sev-pass: 34 197 94;
+    --red-200: 254 202 202;
+    --red-300: 252 165 165;
+    --orange-300: 253 186 116;
+    --yellow-200: 254 240 138;
+    --green-200: 187 247 208;
+    --green-300: 134 239 172;
+    --blue-300: 147 197 253;
+    --cyan-100: 207 250 254;
+    --cyan-300: 103 232 249;
+    --amber-100: 254 243 199;
+    --amber-200: 253 230 138;
+  }
+  :root[data-theme='light'] {
+    color-scheme: light;
+    --navy-950: 243 246 250;
+    --navy-900: 255 255 255;
+    --navy-850: 247 249 252;
+    --navy-800: 233 238 245;
+    --navy-700: 213 221 232;
+    --navy-600: 184 196 212;
+    --strong: 11 20 38;
+    --slate-100: 15 23 42;
+    --slate-200: 30 41 59;
+    --slate-300: 51 65 85;
+    --slate-400: 71 85 105;
+    --slate-500: 91 107 130;
+    --slate-600: 100 116 139;
+    --accent: 14 116 144;
+    --accent-strong: 21 94 117;
+    --on-accent: 255 255 255;
+    --sev-critical: 220 38 38;
+    --sev-high: 194 65 12;
+    --sev-medium: 161 98 7;
+    --sev-low: 37 99 235;
+    --sev-info: 100 116 139;
+    --sev-pass: 21 128 61;
+    --red-200: 153 27 27;
+    --red-300: 185 28 28;
+    --orange-300: 154 52 18;
+    --yellow-200: 133 77 14;
+    --green-200: 22 101 52;
+    --green-300: 22 101 52;
+    --blue-300: 29 78 216;
+    --cyan-100: 21 94 117;
+    --cyan-300: 21 94 117;
+    --amber-100: 120 53 15;
+    --amber-200: 146 64 14;
+  }
+  body { font-feature-settings: 'cv11', 'ss01'; }
+  ::selection { background: rgb(var(--accent) / 0.3); }
+}
+
+@layer components {
+  .card { @apply rounded-xl border border-navy-700/70 bg-navy-900; }
+  .input { @apply w-full rounded-lg border border-navy-600 bg-navy-850 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-accent focus:ring-1 focus:ring-accent/40 disabled:opacity-60; }
+  .label { @apply mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-400; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-accent text-on-accent hover:bg-accent-strong; }
+  .btn-secondary { @apply btn border border-navy-600 bg-navy-800 text-slate-200 hover:border-navy-600 hover:bg-navy-700; }
+  .btn-ghost { @apply btn text-slate-300 hover:bg-navy-800; }
+  .btn-danger { @apply btn border border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20; }
+  .th { @apply px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-slate-400; }
+  .td { @apply px-4 py-3 text-sm; }
+  .link { @apply text-accent hover:underline; }
+}
+
+.scrollbar-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+.scrollbar-thin::-webkit-scrollbar-thumb { background: rgb(var(--navy-700)); border-radius: 8px; }

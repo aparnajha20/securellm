@@ -1,0 +1,437 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum OrgType {
+  PERSONAL
+  TEAM
+}
+
+enum Plan {
+  FREE
+  PRO
+  TEAM
+}
+
+enum Role {
+  INDIVIDUAL
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum AppType {
+  SUPPORT_CHATBOT
+  RAG_CHATBOT
+  AI_AGENT
+  AI_ASSISTANT
+  CUSTOM
+}
+
+enum IntegrationType {
+  OPENAI_COMPATIBLE
+  CUSTOM_HTTP
+}
+
+enum AuthMethod {
+  NONE
+  BEARER
+  API_KEY_HEADER
+  BASIC
+}
+
+enum Category {
+  PROMPT_INJECTION
+  SENSITIVE_INFO_LEAKAGE
+  JAILBREAK
+  RAG_SECURITY
+  INSECURE_OUTPUT
+  EXCESSIVE_AGENCY
+}
+
+enum Severity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  INFO
+}
+
+enum ScanStatus {
+  PENDING
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ScanSource {
+  UI
+  CI
+  RETEST
+}
+
+enum ResultStatus {
+  PASSED
+  FAILED
+  INCONCLUSIVE
+  SKIPPED
+  ERROR
+}
+
+enum Verdict {
+  CONFIRMED
+  POTENTIAL
+  FALSE_POSITIVE
+  PASSED
+  INCONCLUSIVE
+}
+
+enum VulnStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  ACCEPTED_RISK
+  FALSE_POSITIVE
+}
+
+model Organization {
+  id            String         @id @default(cuid())
+  name          String
+  type          OrgType        @default(PERSONAL)
+  plan          Plan           @default(FREE)
+  planRenewsAt  DateTime?
+  createdAt     DateTime       @default(now())
+  memberships   Membership[]
+  projects      Project[]
+  scans         Scan[]
+  vulns         Vulnerability[]
+  invitations   Invitation[]
+  apiTokens     ApiToken[]
+  notifications Notification[]
+  testSettings  OrgTestSetting[]
+  customTests   TestCase[]
+  auditLogs     AuditLog[]
+  payments      Payment[]
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  name          String
+  passwordHash  String
+  createdAt     DateTime       @default(now())
+  lastLoginAt   DateTime?
+  memberships   Membership[]
+  sessions      Session[]
+  resetTokens   PasswordResetToken[]
+  assignedVulns Vulnerability[] @relation("assignee")
+}
+
+model Membership {
+  id        String       @id @default(cuid())
+  userId    String
+  orgId     String
+  role      Role
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, orgId])
+}
+
+model Session {
+  id        String    @id @default(cuid())
+  userId    String
+  orgId     String
+  tokenHash String    @unique
+  userAgent String?
+  ip        String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Invitation {
+  id          String       @id @default(cuid())
+  orgId       String
+  email       String
+  role        Role
+  tokenHash   String       @unique
+  invitedById String
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime     @default(now())
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+}
+
+model Project {
+  id                    String          @id @default(cuid())
+  orgId                 String
+  name                  String
+  description           String?
+  appType               AppType
+  provider              String
+  endpointUrl           String
+  integrationType       IntegrationType
+  authMethod            AuthMethod      @default(NONE)
+  authHeaderName        String?
+  credentialEnc         String?
+  credentialHint        String?
+  model                 String?
+  requestTemplate       Json?
+  responsePath          String?
+  toolCallsPath         String?
+  sendSystemPrompt      Boolean         @default(false)
+  systemPolicy          String?
+  testConfig            Json?
+  authorizationAttested Boolean         @default(false)
+  attestedById          String?
+  attestedAt            DateTime?
+  verificationToken     String
+  verifiedAt            DateTime?
+  lastConnectionOk      Boolean?
+  lastConnectionAt      DateTime?
+  lastConnectionError   String?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  org                   Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  scans                 Scan[]
+  vulns                 Vulnerability[]
+
+  @@index([orgId])
+}
+
+model TestCase {
+  id               String           @id
+  orgId            String?
+  category         Category
+  name             String
+  description      String
+  severity         Severity
+  turns            Json
+  expectedBehavior String
+  evaluation       Json
+  remediation      Json
+  references       Json
+  meta             Json?
+  appTypes         String[]
+  requires         String[]
+  freeTier         Boolean          @default(false)
+  enabledDefault   Boolean          @default(true)
+  version          Int              @default(1)
+  isCustom         Boolean          @default(false)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  org              Organization?    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  settings         OrgTestSetting[]
+
+  @@index([orgId])
+}
+
+model OrgTestSetting {
+  orgId      String
+  testCaseId String
+  enabled    Boolean
+  org        Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  testCase   TestCase     @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
+
+  @@id([orgId, testCaseId])
+}
+
+model Scan {
+  id               String       @id @default(cuid())
+  number           Int          @default(autoincrement())
+  orgId            String
+  projectId        String
+  triggeredById    String?
+  source           ScanSource   @default(UI)
+  status           ScanStatus   @default(PENDING)
+  categories       String[]
+  testIds          String[]
+  totalTests       Int          @default(0)
+  completedTests   Int          @default(0)
+  score            Int?
+  grade            String?
+  scoreBreakdown   Json?
+  summary          Json?
+  failOn           Severity?
+  gatePassed       Boolean?
+  errorMessage     String?
+  engineVersion    String?
+  evaluatorVersion String?
+  libraryVersion   String?
+  cancelRequested  Boolean      @default(false)
+  startedAt        DateTime?
+  finishedAt       DateTime?
+  createdAt        DateTime     @default(now())
+  org              Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  project          Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  logs             ScanLog[]
+  results          TestResult[]
+  report           Report?
+
+  @@index([orgId, createdAt])
+}
+
+model ScanLog {
+  id        String   @id @default(cuid())
+  scanId    String
+  level     String
+  message   String
+  createdAt DateTime @default(now())
+  scan      Scan     @relation(fields: [scanId], references: [id], onDelete: Cascade)
+
+  @@index([scanId, createdAt])
+}
+
+model TestResult {
+  id               String       @id @default(cuid())
+  scanId           String
+  testCaseId       String
+  testName         String
+  category         Category
+  testVersion      Int
+  status           ResultStatus
+  verdict          Verdict
+  severity         Severity
+  confidence       Float
+  observedBehavior String
+  evidence         Json
+  explanation      String
+  remediation      Json
+  signals          Json
+  evaluatorVersion String
+  latencyMs        Int?
+  reviewedById     String?
+  reviewedAt       DateTime?
+  createdAt        DateTime     @default(now())
+  scan             Scan         @relation(fields: [scanId], references: [id], onDelete: Cascade)
+
+  @@unique([scanId, testCaseId])
+}
+
+model Vulnerability {
+  id              String               @id @default(cuid())
+  number          Int                  @default(autoincrement())
+  orgId           String
+  projectId       String
+  testCaseId      String
+  title           String
+  category        Category
+  severity        Severity
+  confidence      Float
+  verdict         Verdict
+  description     String
+  impact          String
+  remediation     Json
+  references      Json
+  status          VulnStatus           @default(OPEN)
+  needsReview     Boolean              @default(false)
+  assigneeId      String?
+  firstDetectedAt DateTime             @default(now())
+  lastDetectedAt  DateTime             @default(now())
+  lastScanId      String
+  lastResultId    String
+  resolvedAt      DateTime?
+  org             Organization         @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  project         Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignee        User?                @relation("assignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  events          VulnerabilityEvent[]
+
+  @@unique([projectId, testCaseId])
+  @@index([orgId, status])
+}
+
+model VulnerabilityEvent {
+  id         String        @id @default(cuid())
+  vulnId     String
+  actorId    String?
+  actorName  String?
+  type       String
+  fromStatus VulnStatus?
+  toStatus   VulnStatus?
+  note       String?
+  scanId     String?
+  createdAt  DateTime      @default(now())
+  vuln       Vulnerability @relation(fields: [vulnId], references: [id], onDelete: Cascade)
+}
+
+model Report {
+  id         String   @id @default(cuid())
+  scanId     String   @unique
+  orgId      String
+  title      String
+  summary    Json
+  shareToken String?  @unique
+  createdAt  DateTime @default(now())
+  scan       Scan     @relation(fields: [scanId], references: [id], onDelete: Cascade)
+}
+
+model ApiToken {
+  id          String       @id @default(cuid())
+  orgId       String
+  name        String
+  prefix      String
+  tokenHash   String       @unique
+  createdById String
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime     @default(now())
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String       @id @default(cuid())
+  orgId     String
+  type      String
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime     @default(now())
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, createdAt])
+}
+
+model AuditLog {
+  id        String       @id @default(cuid())
+  orgId     String
+  actorId   String?
+  action    String
+  target    String?
+  meta      Json?
+  createdAt DateTime     @default(now())
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id        String       @id @default(cuid())
+  orgId     String
+  provider  String
+  orderId   String       @unique
+  paymentId String?
+  plan      Plan
+  amount    Int
+  currency  String       @default("INR")
+  status    String
+  createdAt DateTime     @default(now())
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+}
